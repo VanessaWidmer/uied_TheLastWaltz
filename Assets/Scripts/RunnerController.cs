@@ -18,6 +18,20 @@ public sealed class RunnerController : MonoBehaviour
     public float HorizontalSpeed { get; private set; }
     public Vector3 Position => transform.position;
 
+    public void SetFirstPersonVisibility(bool visible)
+    {
+        if (_visual == null)
+            return;
+        if (_renderers == null || _renderers.Length == 0)
+            _renderers = _visual.GetComponentsInChildren<Renderer>(true);
+
+        foreach (var renderer in _renderers)
+        {
+            if (renderer != null)
+                renderer.enabled = visible;
+        }
+    }
+
     private void Awake()
     {
         BindExisting();
@@ -109,13 +123,12 @@ public sealed class RunnerController : MonoBehaviour
 
         if (Time.time >= _stunUntil && input.sqrMagnitude > 0f)
         {
-            var direction = new Vector3(input.x, 0f, input.y).normalized;
+            var direction = (transform.right * input.x + transform.forward * input.y).normalized;
             var sprint = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
             var speed = sprint ? 8.4f : 5.8f;
             _character.Move(direction * speed * Time.deltaTime);
 
-            var facing = Quaternion.LookRotation(direction, Vector3.up);
-            transform.rotation = Quaternion.Slerp(transform.rotation, facing, Time.deltaTime * 12f);
+
         }
 
         var p = transform.position;

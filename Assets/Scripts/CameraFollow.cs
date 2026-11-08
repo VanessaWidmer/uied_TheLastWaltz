@@ -1,22 +1,74 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public sealed class CameraFollow : MonoBehaviour
 {
-    private Transform _target;
-    private Vector3 _velocity;
-    private Vector3 _offset = new Vector3(0f, 8.2f, -11.5f);
+    private const float StandingEyeHeight = 1.58f;
+    private const float CrouchedEyeHeight = 0.98f;
+    private const float LookSensitivity = 0.11f;
 
-    public void Follow(Transform target) => _target = target;
+    private Transform _target;
+    private RunnerController _runner;
+    private float _yaw;
+    private float _pitch;
+
+    public void Follow(Transform target)
+    {
+        _target = target;
+        _runner = target != null ? target.GetComponent<RunnerController>() : null;
+        _yaw = target != null ? target.eulerAngles.y : 0f;
+        _pitch = 0f;
+        if (_runner != null)
+            _runner.SetFirstPersonVisibility(false);
+        if (Application.isPlaying)
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+        SnapToTarget();
+    }
+
+    public void ResetLook()
+    {
+        if (_target == null)
+            return;
+        _yaw = _target.eulerAngles.y;
+        _pitch = 0f;
+        SnapToTarget();
+    }
 
     private void LateUpdate()
     {
         if (_target == null)
             return;
 
-        var desired = _target.position + _offset;
-        transform.position = Vector3.SmoothDamp(transform.position, desired, ref _velocity, 0.22f);
-        transform.rotation = Quaternion.Slerp(transform.rotation,
-            Quaternion.LookRotation(_target.position + new Vector3(0f, 1.15f, 6.2f) - transform.position, Vector3.up),
-            Time.deltaTime * 5f);
+        if (Application.isPlaying && Mouse.current != null)
+        {
+            var lookDelta = Mouse.current.delta.ReadValue();
+            _yaw += lookDelta.x * LookSensitivity;
+            _pitch = Mathf.Clamp(_pitch - lookDelta.y * LookSensitivity, -70f, 70f);
+        }
+
+        _target.rotation = Quaternion.Euler(0f, _yaw, 0f);
+        SnapToTarget();
+    }
+
+    private void SnapToTarget()
+    {
+        if (_target == null)
+            return;
+
+        var eyeHeight = _runner != null && _runner.IsCrouching ? CrouchedEyeHeight : StandingEyeHeight;
+        var rotation = Quaternion.Euler(_pitch, _yaw, 0f);
+        transform.SetPositionAndRotation(_target.position + Vector3.up * eyeHeight, rotation);
+    }
+
+    private void OnDisable()
+    {
+        if (Application.isPlaying)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
     }
 }

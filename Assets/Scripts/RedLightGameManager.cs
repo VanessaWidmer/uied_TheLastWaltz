@@ -185,7 +185,7 @@ public sealed class RedLightGameManager : MonoBehaviour
         camera.tag = "MainCamera";
         camera.clearFlags = CameraClearFlags.SolidColor;
         camera.backgroundColor = new Color(0.008f, 0.006f, 0.018f);
-        camera.fieldOfView = 57f;
+        camera.fieldOfView = 72f;
         camera.nearClipPlane = 0.08f;
         camera.farClipPlane = 150f;
         camera.transform.position = new Vector3(0f, 8.2f, -10f);
@@ -494,6 +494,8 @@ public sealed class RedLightGameManager : MonoBehaviour
         _playing = true;
         _nextPenaltyTime = 0f;
         _runner.ResetRunner();
+        if (_cameraFollow != null)
+            _cameraFollow.ResetLook();
         foreach (var note in _notes)
             note.ResetNote();
         _hud.HideEndScreen();
