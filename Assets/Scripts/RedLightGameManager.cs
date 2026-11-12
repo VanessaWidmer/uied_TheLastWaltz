@@ -6,7 +6,7 @@ public sealed class RedLightGameManager : MonoBehaviour
 {
     public const float FinishZ = 49f;
     public const int TotalNotes = 30;
-    private const int SpawnedNoteCount = 36;
+    private const int SpawnedNoteCount = 35;
 
     [SerializeField] public GameObject ballerinaPrefab;
     [SerializeField] public AnimationClip ballerinaSpinPose;
