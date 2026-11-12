@@ -55,7 +55,7 @@ public sealed class GameHud : MonoBehaviour
         TextBox(status, "Timer label", new Vector2(-105f, 43f), new Vector2(115f, 24f), "TIME LEFT", 13, muted, FontStyle.Bold, TextAnchor.MiddleLeft, font);
         _timeText = TextBox(status, "Timer", new Vector2(-105f, 12f), new Vector2(130f, 45f), "01:30", 30, pale, FontStyle.Bold, TextAnchor.MiddleLeft, font);
         TextBox(status, "Note label", new Vector2(78f, 43f), new Vector2(125f, 24f), "NOTES", 13, muted, FontStyle.Bold, TextAnchor.MiddleLeft, font);
-        _noteText = TextBox(status, "Note count", new Vector2(92f, 12f), new Vector2(142f, 45f), "00 / 24", 27, new Color(1f, 0.77f, 0.31f), FontStyle.Bold, TextAnchor.MiddleLeft, font);
+        _noteText = TextBox(status, "Note count", new Vector2(92f, 12f), new Vector2(142f, 45f), "00 / 30", 27, new Color(1f, 0.77f, 0.31f), FontStyle.Bold, TextAnchor.MiddleLeft, font);
         TextBox(status, "Health label", new Vector2(-133f, -38f), new Vector2(90f, 22f), "HEALTH", 13, muted, FontStyle.Bold, TextAnchor.MiddleLeft, font);
         _healthText = TextBox(status, "Health count", new Vector2(128f, -38f), new Vector2(56f, 22f), "3 / 3", 14, pale, FontStyle.Bold, TextAnchor.MiddleRight, font);
         ImageBox(status, "Health bar track", new Vector2(0f, -58f), new Vector2(292f, 7f), new Color(0.16f, 0.22f, 0.21f));
@@ -129,7 +129,7 @@ public sealed class GameHud : MonoBehaviour
     {
         var seconds = Mathf.Max(0, Mathf.CeilToInt(time));
         _timeText.text = (seconds / 60).ToString("00") + ":" + (seconds % 60).ToString("00");
-        _noteText.text = notes.ToString("00") + " / 24";
+        _noteText.text = notes.ToString("00") + " / " + RedLightGameManager.TotalNotes.ToString("00");
         _healthText.text = health + " / 3";
         _healthFill.fillAmount = Mathf.Clamp01(health / 3f);
         _healthFill.color = health == 1 ? new Color(1f, 0.1f, 0.16f) : new Color(0.78f, 0.12f, 0.28f);

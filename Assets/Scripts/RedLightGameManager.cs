@@ -5,7 +5,8 @@ using UnityEngine.InputSystem;
 public sealed class RedLightGameManager : MonoBehaviour
 {
     public const float FinishZ = 49f;
-    public const int TotalNotes = 24;
+    public const int TotalNotes = 30;
+    private const int SpawnedNoteCount = 36;
 
     [SerializeField] public GameObject ballerinaPrefab;
     [SerializeField] public AnimationClip ballerinaSpinPose;
@@ -82,6 +83,7 @@ public sealed class RedLightGameManager : MonoBehaviour
             BuildNotes();
         }
 
+        EnsureNotePool();
         BuildAudio();
         BuildHud();
         RestartRound();
@@ -119,7 +121,10 @@ public sealed class RedLightGameManager : MonoBehaviour
         _phaseTime -= Time.deltaTime;
         if (_timeRemaining <= 0f)
         {
-            EndRound(false, "TIME EXPIRED", "The finish line was still ahead. Gather the golden notes while the music plays.");
+            var message = _noteCount >= TotalNotes
+                ? "You gathered 30 notes, but did not reach the finish line in time."
+                : "You gathered " + _noteCount + " of " + TotalNotes + " notes. Collect 30 before time expires.";
+            EndRound(false, "TIME EXPIRED", message);
             return;
         }
 
@@ -138,9 +143,9 @@ public sealed class RedLightGameManager : MonoBehaviour
                 ApplyRedLightPenalty();
         }
 
-        if (_runner.Position.z >= FinishZ)
+        if (_runner.Position.z >= FinishZ && _noteCount >= TotalNotes)
         {
-            EndRound(true, "FINISH LINE", "You made it across with " + _noteCount + " of " + TotalNotes + " golden notes.");
+            EndRound(true, "FINISH LINE", "You made it across with all 30 golden notes.");
             return;
         }
 
@@ -451,22 +456,91 @@ public sealed class RedLightGameManager : MonoBehaviour
     private void BuildNotes()
     {
         var gold = GameWorldBuilder.Material(NoteGold, true);
-        var lanes = new[] { -7f, 0f, 7f };
-        for (var row = 0; row < 8; row++)
+        for (var index = 0; index < SpawnedNoteCount; index++)
         {
-            var z = 6.6f + row * 5.05f;
-            for (var lane = 0; lane < lanes.Length; lane++)
-            {
-                var x = lanes[(lane + (row % 2 == 0 ? 0 : 1)) % lanes.Length];
-                var noteObject = new GameObject("Golden music note " + (_notes.Count + 1).ToString("00"));
-                if (GameWorldBuilder.Root != null)
-                    noteObject.transform.SetParent(GameWorldBuilder.Root, false);
-                noteObject.transform.position = new Vector3(x, 0f, z + (lane == 1 && row % 2 == 1 ? 0.9f : 0f));
-                var note = noteObject.AddComponent<CollectibleNote>();
-                note.Initialize(this, gold, _notes.Count);
-                _notes.Add(note);
-            }
+            var noteObject = new GameObject("Golden music note " + (index + 1).ToString("00"));
+            if (GameWorldBuilder.Root != null)
+                noteObject.transform.SetParent(GameWorldBuilder.Root, false);
+            noteObject.transform.position = GetNoteSeedPosition(index);
+            var note = noteObject.AddComponent<CollectibleNote>();
+            note.Initialize(this, gold, index);
+            _notes.Add(note);
         }
+    }
+
+    private void EnsureNotePool()
+    {
+        var preview = GameObject.Find("Generated Game World");
+        var parent = preview != null ? preview.transform : GameWorldBuilder.Root;
+        if (parent != null)
+            GameWorldBuilder.Root = parent;
+
+        var gold = GameWorldBuilder.Material(NoteGold, true);
+        while (_notes.Count < SpawnedNoteCount)
+        {
+            var index = _notes.Count;
+            var noteObject = new GameObject("Golden music note " + (index + 1).ToString("00"));
+            if (parent != null)
+                noteObject.transform.SetParent(parent, false);
+            noteObject.transform.position = GetNoteSeedPosition(index);
+            var note = noteObject.AddComponent<CollectibleNote>();
+            note.Initialize(this, gold, index);
+            _notes.Add(note);
+        }
+    }
+
+    private Vector3 GetNoteSeedPosition(int index)
+    {
+        var lanes = new[] { -7f, 0f, 7f };
+        var row = index / lanes.Length;
+        var lane = index % lanes.Length;
+        var x = lanes[(lane + row % 2) % lanes.Length];
+        var lastRow = Mathf.Max(1, (SpawnedNoteCount / lanes.Length) - 1);
+        var z = Mathf.Lerp(6.4f, 44.8f, row / (float)lastRow);
+        return new Vector3(x, 0f, z);
+    }
+
+    public Vector3 GetRandomNoteSpawnPosition(CollectibleNote requester)
+    {
+        var previous = requester != null ? requester.transform.position : Vector3.zero;
+        previous.y = 0f;
+
+        for (var attempt = 0; attempt < 64; attempt++)
+        {
+            var candidate = new Vector3(Random.Range(-8.6f, 8.6f), 0f, Random.Range(5.5f, 45.5f));
+            if (requester != null && (candidate - previous).sqrMagnitude < 16f)
+                continue;
+            if (IsInsideCover(candidate))
+                continue;
+
+            var overlapsAnotherNote = false;
+            foreach (var note in _notes)
+            {
+                if (note == null || note == requester || !note.IsAvailable)
+                    continue;
+
+                var otherPosition = note.transform.position;
+                otherPosition.y = 0f;
+                if ((candidate - otherPosition).sqrMagnitude < 4.4f)
+                {
+                    overlapsAnotherNote = true;
+                    break;
+                }
+            }
+
+            if (!overlapsAnotherNote)
+                return candidate;
+        }
+
+        return new Vector3(Random.Range(-8.6f, 8.6f), 0f, Random.Range(5.5f, 45.5f));
+    }
+
+    private static bool IsInsideCover(Vector3 position)
+    {
+        return (Mathf.Abs(position.x + 5.15f) < 2.95f && Mathf.Abs(position.z - 12.5f) < 1.3f)
+            || (Mathf.Abs(position.x - 5.15f) < 2.95f && Mathf.Abs(position.z - 24f) < 1.3f)
+            || (Mathf.Abs(position.x + 5.15f) < 2.95f && Mathf.Abs(position.z - 35.5f) < 1.3f)
+            || (Mathf.Abs(position.x - 5.15f) < 2.95f && Mathf.Abs(position.z - 45.4f) < 1.3f);
     }
 
     private void BuildAudio()
@@ -563,7 +637,7 @@ public sealed class RedLightGameManager : MonoBehaviour
 
     public void CollectNote()
     {
-        if (!_playing)
+        if (!_playing || _noteCount >= TotalNotes)
             return;
         _noteCount++;
         _hud.UpdateRound(_timeRemaining, _health, _noteCount, Mathf.Clamp01(_runner.Position.z / FinishZ));
