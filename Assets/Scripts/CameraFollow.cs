@@ -3,8 +3,8 @@ using UnityEngine.InputSystem;
 
 public sealed class CameraFollow : MonoBehaviour
 {
-    private const float StandingEyeHeight = 1.58f;
-    private const float CrouchedEyeHeight = 0.98f;
+    private const float StandingEyeHeight = 2.58f;
+    private const float CrouchedEyeHeight = 1.98f;
     private const float LookSensitivity = 0.11f;
 
     private Transform _target;
