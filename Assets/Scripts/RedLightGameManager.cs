@@ -143,9 +143,12 @@ public sealed class RedLightGameManager : MonoBehaviour
                 ApplyRedLightPenalty();
         }
 
-        if (_runner.Position.z >= FinishZ && _noteCount >= TotalNotes)
+        if (_runner.Position.z >= FinishZ)
         {
-            EndRound(true, "FINISH LINE", "You made it across with all 30 golden notes.");
+            if (_noteCount >= TotalNotes)
+                EndRound(true, "FINISH LINE", "You made it across with all 30 golden notes.");
+            else
+                EndRound(false, "NOT ENOUGH NOTES", "You crossed the line with " + _noteCount + " of " + TotalNotes + " notes. Collect 30 before you finish.");
             return;
         }
 
