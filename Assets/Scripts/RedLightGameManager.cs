@@ -7,6 +7,7 @@ public sealed class RedLightGameManager : MonoBehaviour
     public const float FinishZ = 49f;
     public const int TotalNotes = 30;
     private const int SpawnedNoteCount = 35;
+    private const int VisiblePointsToBeSeen = 1; // raise to 2 to allow partial peeking
 
     [SerializeField] public GameObject ballerinaPrefab;
     [SerializeField] public AnimationClip ballerinaSpinPose;
@@ -18,12 +19,14 @@ public sealed class RedLightGameManager : MonoBehaviour
     private BallerinaMusicBox _ballerina;
     private TrafficLightProp _trafficLight;
     private GameHud _hud;
-    private AudioSource _audio;
+    private AudioSource _audio;   // music only (can be paused/resumed)
+    private AudioSource _sfx;     // one-shot sound effects
     private AudioClip _greenMusic;
     private AudioClip _greenTone;
     private AudioClip _redTone;
     private AudioClip _hitTone;
     private readonly List<CollectibleNote> _notes = new List<CollectibleNote>();
+    private TeddyBearCover[] _teddies = new TeddyBearCover[0];
 
     private SignalPhase _phase;
     private float _phaseTime;
@@ -33,6 +36,7 @@ public sealed class RedLightGameManager : MonoBehaviour
     private int _health;
     private int _noteCount;
     private bool _playing;
+    private bool _musicStarted;
 
     private static readonly Color TrackColor = new Color(0.085f, 0.065f, 0.105f);
     private static readonly Color TrackEdgeColor = new Color(0.34f, 0.16f, 0.25f);
@@ -83,6 +87,7 @@ public sealed class RedLightGameManager : MonoBehaviour
             BuildNotes();
         }
 
+        _teddies = FindObjectsByType<TeddyBearCover>(FindObjectsSortMode.None);
         EnsureNotePool();
         BuildAudio();
         BuildHud();
@@ -538,21 +543,48 @@ public sealed class RedLightGameManager : MonoBehaviour
         return new Vector3(Random.Range(-8.6f, 8.6f), 0f, Random.Range(5.5f, 45.5f));
     }
 
-    private static bool IsInsideCover(Vector3 position)
+    private bool IsInsideCover(Vector3 position)
     {
-        return (Mathf.Abs(position.x + 5.15f) < 2.95f && Mathf.Abs(position.z - 12.5f) < 1.3f)
+        // Original barricades
+        if ((Mathf.Abs(position.x + 5.15f) < 2.95f && Mathf.Abs(position.z - 12.5f) < 1.3f)
             || (Mathf.Abs(position.x - 5.15f) < 2.95f && Mathf.Abs(position.z - 24f) < 1.3f)
             || (Mathf.Abs(position.x + 5.15f) < 2.95f && Mathf.Abs(position.z - 35.5f) < 1.3f)
-            || (Mathf.Abs(position.x - 5.15f) < 2.95f && Mathf.Abs(position.z - 45.4f) < 1.3f);
+            || (Mathf.Abs(position.x - 5.15f) < 2.95f && Mathf.Abs(position.z - 45.4f) < 1.3f))
+            return true;
+
+        // Teddy bears
+        foreach (var teddy in _teddies)
+        {
+            if (teddy == null)
+                continue;
+            var p = teddy.transform.position;
+            var dx = position.x - p.x;
+            var dz = position.z - p.z;
+            if (dx * dx + dz * dz < 2.5f * 2.5f)
+                return true;
+        }
+
+        return false;
     }
 
     private void BuildAudio()
     {
+        // Music source: paused/resumed between phases.
         _audio = gameObject.AddComponent<AudioSource>();
         _audio.playOnAwake = false;
         _audio.spatialBlend = 0f;
         _audio.volume = 0.72f;
-        _greenMusic = CreateMusicBoxLullaby();
+
+        // Separate source for one-shot effects so pausing the music never swallows them.
+        _sfx = gameObject.AddComponent<AudioSource>();
+        _sfx.playOnAwake = false;
+        _sfx.spatialBlend = 0f;
+        _sfx.volume = 0.72f;
+
+        _greenMusic = Resources.Load<AudioClip>("Music/GreenLightSong");
+        if (_greenMusic == null)
+            Debug.LogWarning("Green light song not found. Put an audio file at Assets/Resources/Music/GreenLightSong.");
+
         _greenTone = CreateTone("Green signal", new[] { 740f, 988f }, 0.42f);
         _redTone = CreateTone("Red signal", new[] { 220f, 165f }, 0.48f);
         _hitTone = CreateTone("Penalty signal", new[] { 118f, 82f }, 0.36f);
@@ -576,32 +608,56 @@ public sealed class RedLightGameManager : MonoBehaviour
         foreach (var note in _notes)
             note.ResetNote();
         _hud.HideEndScreen();
+
+        // New round: start the song from the beginning.
+        _audio.Stop();
+        _musicStarted = false;
+
         EnterGreen();
+        _phaseTime = Mathf.Max(_phaseTime, 4f); // keep the very first green fair
         _hud.UpdateRound(_timeRemaining, _health, _noteCount, 0f);
+    }
+
+    private static float RandomGreenDuration()
+    {
+        var roll = Random.value;
+        if (roll < 0.25f) return Random.Range(0.8f, 2.5f);  // sudden fake-out
+        if (roll < 0.75f) return Random.Range(2.5f, 6f);    // normal
+        return Random.Range(6f, 10f);                       // long run
     }
 
     private void EnterGreen()
     {
         _phase = SignalPhase.Green;
-        _phaseTime = Random.Range(5.1f, 7.2f);
+        _phaseTime = RandomGreenDuration();
         _trafficLight.SetGreen(true);
-        _audio.clip = _greenMusic;
-        _audio.loop = true;
-        if (!_audio.isPlaying)
-            _audio.Play();
+
+        if (_greenMusic != null)
+        {
+            _audio.clip = _greenMusic;
+            _audio.loop = true;
+            if (_musicStarted)
+                _audio.UnPause();
+            else
+            {
+                _audio.Play();
+                _musicStarted = true;
+            }
+        }
+
         _ballerina.SetSpinning(true);
-        _audio.PlayOneShot(_greenTone, 0.45f);
+        _sfx.PlayOneShot(_greenTone, 0.45f);
         _hud.SetPhase(true);
     }
 
     private void EnterRed()
     {
         _phase = SignalPhase.Red;
-        _phaseTime = Random.Range(2.8f, 4f);
+        _phaseTime = Random.Range(2f, 4.5f);
         _trafficLight.SetGreen(false);
-        _audio.Stop();
+        _audio.Pause();
         _ballerina.StopSpinning(_runner.Position);
-        _audio.PlayOneShot(_redTone, 0.78f);
+        _sfx.PlayOneShot(_redTone, 0.78f);
         _hud.SetPhase(false);
         _nextVisionCheck = Time.time + 0.04f;
     }
@@ -610,16 +666,22 @@ public sealed class RedLightGameManager : MonoBehaviour
     {
         var origin = _ballerina.HeadPosition;
         var samples = _runner.GetVisionSamplePoints();
+        var visible = 0;
+
         for (var i = 0; i < samples.Length; i++)
         {
             var offset = samples[i] - origin;
             var distance = offset.magnitude + 0.12f;
-            if (Physics.Raycast(origin, offset.normalized, out var hit, distance,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
-                hit.collider.GetComponentInParent<RunnerController>() == _runner)
-                return true;
+            var seen = Physics.Raycast(origin, offset.normalized, out var hit, distance,
+                           Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                       && hit.collider.GetComponentInParent<RunnerController>() == _runner;
+
+            Debug.DrawLine(origin, samples[i], seen ? Color.red : Color.green, 0.1f);
+            if (seen)
+                visible++;
         }
-        return false;
+
+        return visible >= VisiblePointsToBeSeen;
     }
 
     private void ApplyRedLightPenalty()
@@ -630,7 +692,7 @@ public sealed class RedLightGameManager : MonoBehaviour
         _health--;
         _nextPenaltyTime = Time.time + 1.55f;
         _runner.ApplyPenalty(0.92f);
-        _audio.PlayOneShot(_hitTone, 0.9f);
+        _sfx.PlayOneShot(_hitTone, 0.9f);
         _hud.ShowHit();
         if (_health <= 0)
         {
@@ -644,7 +706,7 @@ public sealed class RedLightGameManager : MonoBehaviour
             return;
         _noteCount++;
         _hud.UpdateRound(_timeRemaining, _health, _noteCount, Mathf.Clamp01(_runner.Position.z / FinishZ));
-        _audio.PlayOneShot(_greenTone, 0.2f);
+        _sfx.PlayOneShot(_greenTone, 0.2f);
     }
 
     private void EndRound(bool victory, string title, string message)
@@ -653,6 +715,7 @@ public sealed class RedLightGameManager : MonoBehaviour
             return;
         _playing = false;
         _audio.Stop();
+        _musicStarted = false;
         _ballerina.StopSpinning(_runner.Position);
         _hud.ShowEndScreen(victory, title, message);
     }
@@ -672,32 +735,6 @@ public sealed class RedLightGameManager : MonoBehaviour
             samples[i] = value * envelope * 0.55f;
         }
         var clip = AudioClip.Create(name, count, 1, sampleRate, false);
-        clip.SetData(samples, 0);
-        return clip;
-    }
-
-    private static AudioClip CreateMusicBoxLullaby()
-    {
-        const int sampleRate = 22050;
-        const float duration = 2.4f;
-        var count = Mathf.RoundToInt(sampleRate * duration);
-        var samples = new float[count];
-        var melody = new[] { 783.99f, 698.46f, 587.33f, 659.25f };
-        var bass = new[] { 130.81f, 155.56f, 116.54f, 146.83f };
-        for (var i = 0; i < count; i++)
-        {
-            var t = i / (float)sampleRate;
-            var beat = Mathf.FloorToInt(t / 0.6f) % melody.Length;
-            var local = t % 0.6f;
-            var envelope = (1f - Mathf.Exp(-70f * local)) * Mathf.Exp(-5.8f * local);
-            var note = melody[beat];
-            var chime = Mathf.Sin(2f * Mathf.PI * note * t) * 0.1f
-                + Mathf.Sin(2f * Mathf.PI * note * 2.01f * t) * 0.026f
-                + Mathf.Sin(2f * Mathf.PI * note * 3.98f * t) * 0.011f;
-            var low = Mathf.Sin(2f * Mathf.PI * bass[beat] * t) * Mathf.Exp(-2.4f * local) * 0.035f;
-            samples[i] = chime * envelope + low;
-        }
-        var clip = AudioClip.Create("Creepy music box lullaby", count, 1, sampleRate, false);
         clip.SetData(samples, 0);
         return clip;
     }
