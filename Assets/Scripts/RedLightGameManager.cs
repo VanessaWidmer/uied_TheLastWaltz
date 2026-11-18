@@ -7,7 +7,12 @@ public sealed class RedLightGameManager : MonoBehaviour
     public const float FinishZ = 49f;
     public const int TotalNotes = 30;
     private const int SpawnedNoteCount = 35;
-    private const int VisiblePointsToBeSeen = 1; // raise to 2 to allow partial peeking
+    private const int VisiblePointsToBeSeen = 2; // raise to 2 to allow partial peeking
+    private const float SlowdownSeconds = 2f;     // music starts slowing this long before red
+    private const float SlowdownMinPitch = 0.4f;  // pitch right before the music stops (1 = normal)
+    private const float ClockBonusSeconds = 20f;
+    private const float ClockMinInterval = 20f;
+    private const float ClockMaxInterval = 30f;
 
     [SerializeField] public GameObject ballerinaPrefab;
     [SerializeField] public AnimationClip ballerinaSpinPose;
@@ -17,7 +22,6 @@ public sealed class RedLightGameManager : MonoBehaviour
     private RunnerController _runner;
     private CameraFollow _cameraFollow;
     private BallerinaMusicBox _ballerina;
-    private TrafficLightProp _trafficLight;
     private GameHud _hud;
     private AudioSource _audio;   // music only (can be paused/resumed)
     private AudioSource _sfx;     // one-shot sound effects
@@ -27,6 +31,8 @@ public sealed class RedLightGameManager : MonoBehaviour
     private AudioClip _hitTone;
     private readonly List<CollectibleNote> _notes = new List<CollectibleNote>();
     private TeddyBearCover[] _teddies = new TeddyBearCover[0];
+    private ClockPickup _clock;
+    private float _nextClockAt;
 
     private SignalPhase _phase;
     private float _phaseTime;
@@ -54,7 +60,6 @@ public sealed class RedLightGameManager : MonoBehaviour
             // so Play mode does not replace those materials with transient shader instances.
             _runner = preview.GetComponentInChildren<RunnerController>(true);
             _ballerina = preview.GetComponentInChildren<BallerinaMusicBox>(true);
-            _trafficLight = preview.GetComponentInChildren<TrafficLightProp>(true);
             _notes.AddRange(preview.GetComponentsInChildren<CollectibleNote>(true));
 
             if (_ballerina != null && ballerinaSpinPose != null)
@@ -70,8 +75,6 @@ public sealed class RedLightGameManager : MonoBehaviour
                 _runner.BindExisting();
                 _cameraFollow.Follow(_runner.transform);
             }
-            if (_trafficLight != null)
-                _trafficLight.BindExisting();
             for (var i = 0; i < _notes.Count; i++)
                 _notes[i].Bind(this, i);
         }
@@ -82,13 +85,13 @@ public sealed class RedLightGameManager : MonoBehaviour
             BuildCourse();
             BuildRunner();
             BuildBallerina();
-            BuildSignal();
             BuildFinishGate();
             BuildNotes();
         }
 
-        _teddies = FindObjectsByType<TeddyBearCover>(FindObjectsSortMode.None);
-        EnsureNotePool();
+_teddies = FindObjectsByType<TeddyBearCover>();
+EnsureNotePool();
+        BuildClock();
         BuildAudio();
         BuildHud();
         RestartRound();
@@ -107,7 +110,6 @@ public sealed class RedLightGameManager : MonoBehaviour
         BuildCourse();
         BuildRunner();
         BuildBallerina();
-        BuildSignal();
         BuildFinishGate();
         BuildNotes();
     }
@@ -141,12 +143,17 @@ public sealed class RedLightGameManager : MonoBehaviour
                 EnterGreen();
         }
 
+        UpdateMusicSlowdown();
+
         if (_phase == SignalPhase.Red && Time.time >= _nextVisionCheck)
         {
             _nextVisionCheck = Time.time + 0.085f;
             if (_runner.HasMovedRecently(0.13f) && CanBallerinaSeeRunner())
                 ApplyRedLightPenalty();
         }
+
+        if (_clock != null && !_clock.IsActive && Time.time >= _nextClockAt)
+            SpawnClock();
 
         if (_runner.Position.z >= FinishZ)
         {
@@ -171,10 +178,10 @@ public sealed class RedLightGameManager : MonoBehaviour
         RenderSettings.fogStartDistance = 14f;
         RenderSettings.fogEndDistance = 78f;
 
-        Light sun = null;
-        var existingLights = FindObjectsByType<Light>(FindObjectsSortMode.None);
-        foreach (var candidate in existingLights)
-        {
+      Light sun = null;
+      var existingLights = FindObjectsByType<Light>();
+      foreach (var candidate in existingLights)
+      {
             if (candidate.type == LightType.Directional)
             {
                 sun = candidate;
@@ -425,15 +432,6 @@ public sealed class RedLightGameManager : MonoBehaviour
         light.range = 19f;
     }
 
-    private void BuildSignal()
-    {
-        var light = new GameObject("Traffic light");
-        if (GameWorldBuilder.Root != null)
-            light.transform.SetParent(GameWorldBuilder.Root, false);
-        light.transform.position = new Vector3(8.25f, 0f, 45.1f);
-        _trafficLight = light.AddComponent<TrafficLightProp>();
-        _trafficLight.Initialize();
-    }
 
     private void BuildFinishGate()
     {
@@ -607,6 +605,9 @@ public sealed class RedLightGameManager : MonoBehaviour
             _cameraFollow.ResetLook();
         foreach (var note in _notes)
             note.ResetNote();
+        if (_clock != null)
+            _clock.Hide();
+        ScheduleNextClock();
         _hud.HideEndScreen();
 
         // New round: start the song from the beginning.
@@ -621,16 +622,32 @@ public sealed class RedLightGameManager : MonoBehaviour
     private static float RandomGreenDuration()
     {
         var roll = Random.value;
-        if (roll < 0.25f) return Random.Range(0.8f, 2.5f);  // sudden fake-out
-        if (roll < 0.75f) return Random.Range(2.5f, 6f);    // normal
-        return Random.Range(6f, 10f);                       // long run
+        // Minimum is above SlowdownSeconds so the slow-down warning never starts at the very beginning.
+        if (roll < 0.25f) return Random.Range(3.5f, 5f);    // short
+        if (roll < 0.75f) return Random.Range(5f, 7.5f);    // normal
+        return Random.Range(7.5f, 10f);                     // long run
+    }
+
+    private void UpdateMusicSlowdown()
+    {
+        if (_phase != SignalPhase.Green || !_audio.isPlaying)
+            return;
+
+        if (_phaseTime > SlowdownSeconds)
+        {
+            _audio.pitch = 1f;
+            return;
+        }
+
+        var t = 1f - Mathf.Clamp01(_phaseTime / SlowdownSeconds);
+        _audio.pitch = Mathf.Lerp(1f, SlowdownMinPitch, t);
     }
 
     private void EnterGreen()
     {
         _phase = SignalPhase.Green;
         _phaseTime = RandomGreenDuration();
-        _trafficLight.SetGreen(true);
+        _audio.pitch = 1f;
 
         if (_greenMusic != null)
         {
@@ -654,7 +671,6 @@ public sealed class RedLightGameManager : MonoBehaviour
     {
         _phase = SignalPhase.Red;
         _phaseTime = Random.Range(2f, 4.5f);
-        _trafficLight.SetGreen(false);
         _audio.Pause();
         _ballerina.StopSpinning(_runner.Position);
         _sfx.PlayOneShot(_redTone, 0.78f);
@@ -709,11 +725,47 @@ public sealed class RedLightGameManager : MonoBehaviour
         _sfx.PlayOneShot(_greenTone, 0.2f);
     }
 
+    private void BuildClock()
+    {
+        var clockObject = new GameObject("Bonus time clock");
+        if (GameWorldBuilder.Root != null)
+            clockObject.transform.SetParent(GameWorldBuilder.Root, false);
+        _clock = clockObject.AddComponent<ClockPickup>();
+        _clock.Initialize(this);
+    }
+
+    private void ScheduleNextClock()
+    {
+        _nextClockAt = Time.time + Random.Range(ClockMinInterval, ClockMaxInterval);
+    }
+
+    private void SpawnClock()
+    {
+        _clock.Spawn(GetRandomNoteSpawnPosition(null));
+    }
+
+    public void CollectClock()
+    {
+        if (!_playing)
+            return;
+        _timeRemaining += ClockBonusSeconds;
+        _sfx.PlayOneShot(_greenTone, 0.5f);
+        ScheduleNextClock();
+        _hud.UpdateRound(_timeRemaining, _health, _noteCount, Mathf.Clamp01(_runner.Position.z / FinishZ));
+    }
+
+    public void ClockExpired()
+    {
+        ScheduleNextClock();
+    }
+
     private void EndRound(bool victory, string title, string message)
     {
         if (!_playing)
             return;
         _playing = false;
+        if (_clock != null)
+            _clock.Hide();
         _audio.Stop();
         _musicStarted = false;
         _ballerina.StopSpinning(_runner.Position);
