@@ -3172,6 +3172,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0926cba6e769f3043a3b7b55eaf70959, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrafficLightProp
+  _greenRenderer: {fileID: 0}
+  _redRenderer: {fileID: 0}
+  _signalLight: {fileID: 0}
+  _greenOn: {fileID: 0}
+  _greenOff: {fileID: 0}
+  _redOn: {fileID: 0}
+  _redOff: {fileID: 0}
 --- !u!1 &570115050
 GameObject:
   m_ObjectHideFlags: 0
