@@ -20,12 +20,16 @@ public sealed class CameraFollow : MonoBehaviour
         _pitch = 0f;
         if (_runner != null)
             _runner.SetFirstPersonVisibility(false);
-        if (Application.isPlaying)
-        {
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-        }
+        SetGameplayCursor(false);
         SnapToTarget();
+    }
+
+    public void SetGameplayCursor(bool inGameplay)
+    {
+        if (!Application.isPlaying)
+            return;
+        Cursor.lockState = inGameplay ? CursorLockMode.Locked : CursorLockMode.None;
+        Cursor.visible = !inGameplay;
     }
 
     public void ResetLook()
@@ -42,7 +46,7 @@ public sealed class CameraFollow : MonoBehaviour
         if (_target == null)
             return;
 
-        if (Application.isPlaying && Mouse.current != null)
+        if (Application.isPlaying && Time.timeScale > 0f && Mouse.current != null)
         {
             var lookDelta = Mouse.current.delta.ReadValue();
             _yaw += lookDelta.x * LookSensitivity;
@@ -65,10 +69,6 @@ public sealed class CameraFollow : MonoBehaviour
 
     private void OnDisable()
     {
-        if (Application.isPlaying)
-        {
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-        }
+        SetGameplayCursor(false);
     }
 }

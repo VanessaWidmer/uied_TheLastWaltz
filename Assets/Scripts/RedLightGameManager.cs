@@ -43,6 +43,8 @@ public sealed class RedLightGameManager : MonoBehaviour
     private int _noteCount;
     private bool _playing;
     private bool _musicStarted;
+    private bool _atMainMenu;
+    private bool _paused;
 
     private static readonly Color TrackColor = new Color(0.085f, 0.065f, 0.105f);
     private static readonly Color TrackEdgeColor = new Color(0.34f, 0.16f, 0.25f);
@@ -52,6 +54,8 @@ public sealed class RedLightGameManager : MonoBehaviour
     private void Awake()
     {
         Application.targetFrameRate = 60;
+        Time.timeScale = 0f;
+        _atMainMenu = true;
         _notes.Clear();
         var preview = GameObject.Find("Generated Game World");
         if (preview != null)
@@ -94,7 +98,7 @@ EnsureNotePool();
         BuildClock();
         BuildAudio();
         BuildHud();
-        RestartRound();
+        ReturnToMainMenu();
     }
 
     /// <summary>Builds the level as ordinary scene objects so it can be viewed and edited in the Editor.</summary>
@@ -117,10 +121,31 @@ EnsureNotePool();
     private void Update()
     {
         var keyboard = Keyboard.current;
+        if (_atMainMenu)
+            return;
+
+        if (_paused)
+        {
+            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+                ResumeGame();
+            return;
+        }
+
         if (!_playing)
         {
-            if (keyboard != null && keyboard.rKey.wasPressedThisFrame)
-                RestartRound();
+            if (keyboard != null)
+            {
+                if (keyboard.rKey.wasPressedThisFrame)
+                    RestartRound();
+                else if (keyboard.escapeKey.wasPressedThisFrame)
+                    ReturnToMainMenu();
+            }
+            return;
+        }
+
+        if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+        {
+            PauseGame();
             return;
         }
 
@@ -590,11 +615,70 @@ EnsureNotePool();
 
     private void BuildHud()
     {
-        _hud = GameHud.Create();
+        _hud = GameHud.Create(this);
+    }
+
+    public void StartGame()
+    {
+        RestartRound();
+    }
+
+    public void PauseGame()
+    {
+        if (!_playing || _paused)
+            return;
+
+        _paused = true;
+        Time.timeScale = 0f;
+        _audio.Pause();
+        _sfx.Pause();
+        if (_cameraFollow != null)
+            _cameraFollow.SetGameplayCursor(false);
+        _hud.ShowPauseMenu();
+    }
+
+    public void ResumeGame()
+    {
+        if (!_paused)
+            return;
+
+        _paused = false;
+        Time.timeScale = 1f;
+        if (_phase == SignalPhase.Green && _musicStarted)
+            _audio.UnPause();
+        _sfx.UnPause();
+        if (_cameraFollow != null)
+            _cameraFollow.SetGameplayCursor(true);
+        _hud.HideMenus();
+    }
+
+    public void ReturnToMainMenu()
+    {
+        _playing = false;
+        _paused = false;
+        _atMainMenu = true;
+        Time.timeScale = 0f;
+        _audio.Stop();
+        _sfx.Stop();
+        _musicStarted = false;
+        if (_clock != null)
+            _clock.Hide();
+        if (_ballerina != null && _runner != null)
+            _ballerina.StopSpinning(_runner.Position);
+        if (_cameraFollow != null)
+            _cameraFollow.SetGameplayCursor(false);
+        if (_hud != null)
+        {
+            _hud.HideEndScreen();
+            _hud.ShowMainMenu();
+        }
     }
 
     private void RestartRound()
     {
+        Time.timeScale = 1f;
+        _atMainMenu = false;
+        _paused = false;
         _timeRemaining = 90f;
         _health = 3;
         _noteCount = 0;
@@ -609,9 +693,13 @@ EnsureNotePool();
             _clock.Hide();
         ScheduleNextClock();
         _hud.HideEndScreen();
+        _hud.HideMenus();
+        if (_cameraFollow != null)
+            _cameraFollow.SetGameplayCursor(true);
 
         // New round: start the song from the beginning.
         _audio.Stop();
+        _sfx.Stop();
         _musicStarted = false;
 
         EnterGreen();
@@ -764,10 +852,15 @@ EnsureNotePool();
         if (!_playing)
             return;
         _playing = false;
+        _paused = false;
+        _atMainMenu = false;
+        Time.timeScale = 1f;
         if (_clock != null)
             _clock.Hide();
         _audio.Stop();
         _musicStarted = false;
+        if (_cameraFollow != null)
+            _cameraFollow.SetGameplayCursor(false);
         _ballerina.StopSpinning(_runner.Position);
         _hud.ShowEndScreen(victory, title, message);
     }
