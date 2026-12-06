@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 public sealed class CameraFollow : MonoBehaviour
 {
     private const float StandingEyeHeight = 2.58f;
-    private const float CrouchedEyeHeight = 1.98f;
+
     private const float LookSensitivity = 0.11f;
 
     private Transform _target;
@@ -62,7 +62,7 @@ public sealed class CameraFollow : MonoBehaviour
         if (_target == null)
             return;
 
-        var eyeHeight = _runner != null && _runner.IsCrouching ? CrouchedEyeHeight : StandingEyeHeight;
+        var eyeHeight = StandingEyeHeight;
         var rotation = Quaternion.Euler(_pitch, _yaw, 0f);
         transform.SetPositionAndRotation(_target.position + Vector3.up * eyeHeight, rotation);
     }

@@ -29,6 +29,9 @@ public sealed class RedLightGameManager : MonoBehaviour
     private AudioClip _greenTone;
     private AudioClip _redTone;
     private AudioClip _hitTone;
+    private AudioClip _notePickupSfx;
+    private AudioClip _clockPickupSfx;
+    private AudioClip _redLightPenaltySfx;
     private readonly List<CollectibleNote> _notes = new List<CollectibleNote>();
     private TeddyBearCover[] _teddies = new TeddyBearCover[0];
     private ClockPickup _clock;
@@ -46,9 +49,6 @@ public sealed class RedLightGameManager : MonoBehaviour
     private bool _atMainMenu;
     private bool _paused;
 
-    private static readonly Color TrackColor = new Color(0.085f, 0.065f, 0.105f);
-    private static readonly Color TrackEdgeColor = new Color(0.34f, 0.16f, 0.25f);
-    private static readonly Color DarkTeal = new Color(0.025f, 0.035f, 0.055f);
     private static readonly Color NoteGold = new Color(1f, 0.67f, 0.16f);
 
     private void Awake()
@@ -86,14 +86,14 @@ public sealed class RedLightGameManager : MonoBehaviour
         {
             GameWorldBuilder.Root = new GameObject("Generated Game World").transform;
             BuildLightingAndCamera();
-            BuildCourse();
+            CourseGeometryBuilder.BuildCourse(FinishZ);
             BuildRunner();
-            BuildBallerina();
-            BuildFinishGate();
+            _ballerina = BallerinaSceneBuilder.Build(ballerinaPrefab, ballerinaSpinPose);
+            CourseGeometryBuilder.BuildFinishGate(FinishZ);
             BuildNotes();
         }
 
-_teddies = FindObjectsByType<TeddyBearCover>();
+        _teddies = FindObjectsByType<TeddyBearCover>();
 EnsureNotePool();
         BuildClock();
         BuildAudio();
@@ -111,10 +111,10 @@ EnsureNotePool();
 
         GameWorldBuilder.Root = new GameObject("Generated Game World").transform;
         BuildLightingAndCamera();
-        BuildCourse();
+        CourseGeometryBuilder.BuildCourse(FinishZ);
         BuildRunner();
-        BuildBallerina();
-        BuildFinishGate();
+        _ballerina = BallerinaSceneBuilder.Build(ballerinaPrefab, ballerinaSpinPose);
+        CourseGeometryBuilder.BuildFinishGate(FinishZ);
         BuildNotes();
     }
 
@@ -203,10 +203,10 @@ EnsureNotePool();
         RenderSettings.fogStartDistance = 14f;
         RenderSettings.fogEndDistance = 78f;
 
-      Light sun = null;
-      var existingLights = FindObjectsByType<Light>();
-      foreach (var candidate in existingLights)
-      {
+        Light sun = null;
+        var existingLights = FindObjectsByType<Light>();
+        foreach (var candidate in existingLights)
+        {
             if (candidate.type == LightType.Directional)
             {
                 sun = candidate;
@@ -240,134 +240,6 @@ EnsureNotePool();
         _cameraFollow = follow;
     }
 
-    private void BuildCourse()
-    {
-        var ground = GameWorldBuilder.Material(new Color(0.018f, 0.025f, 0.035f));
-        var track = GameWorldBuilder.Material(TrackColor);
-        var edge = GameWorldBuilder.Material(TrackEdgeColor);
-        var line = GameWorldBuilder.Material(new Color(0.58f, 0.12f, 0.27f), true);
-        var fence = GameWorldBuilder.Material(DarkTeal);
-        var wood = GameWorldBuilder.Material(new Color(0.045f, 0.032f, 0.045f));
-        var deadWood = GameWorldBuilder.Material(new Color(0.075f, 0.045f, 0.065f));
-        var graveStone = GameWorldBuilder.Material(new Color(0.105f, 0.105f, 0.15f));
-
-        GameWorldBuilder.Primitive("Field", PrimitiveType.Cube, null,
-            new Vector3(0f, -0.72f, 28f), new Vector3(76f, 1.25f, 84f), ground);
-        GameWorldBuilder.Primitive("Race field", PrimitiveType.Cube, null,
-            new Vector3(0f, -0.12f, 27f), new Vector3(21f, 0.22f, 58f), track);
-        GameWorldBuilder.Primitive("Left track kerb", PrimitiveType.Cube, null,
-            new Vector3(-10.15f, 0.025f, 27f), new Vector3(0.38f, 0.12f, 58f), edge, false);
-        GameWorldBuilder.Primitive("Right track kerb", PrimitiveType.Cube, null,
-            new Vector3(10.15f, 0.025f, 27f), new Vector3(0.38f, 0.12f, 58f), edge, false);
-
-        for (var z = 4f; z <= 46f; z += 7f)
-        {
-            GameWorldBuilder.Primitive("Lane dash", PrimitiveType.Cube, null,
-                new Vector3(0f, 0.012f, z), new Vector3(0.09f, 0.028f, 2.4f), edge, false);
-        }
-
-        BuildStripe("Start line", 1.9f, line);
-        BuildStripe("Finish line", FinishZ, line);
-
-        // Bare, crooked trees and leaning stones make the course feel abandoned.
-        for (var i = 0; i < 8; i++)
-        {
-            var z = 1f + i * 7.2f;
-            for (var side = -1; side <= 1; side += 2)
-            {
-                var x = side * (15f + (i % 2) * 1.8f);
-                BuildDeadTree(x, z, wood, deadWood);
-                var stoneX = side * 12.3f;
-                var stone = GameWorldBuilder.Primitive("Leaning grave stone", PrimitiveType.Capsule, null,
-                    new Vector3(stoneX, 0.78f, z + 2.1f), new Vector3(0.75f, 0.78f, 0.28f), graveStone, false);
-                stone.transform.rotation = Quaternion.Euler(0f, side * (i * 17f % 22f), side * 7f);
-            }
-        }
-
-        // Alternating solid shields create real, raycast-blocking cover pockets.
-        var coverColors = new[]
-        {
-            GameWorldBuilder.Material(new Color(0.095f, 0.065f, 0.12f)),
-            GameWorldBuilder.Material(new Color(0.14f, 0.045f, 0.075f)),
-            GameWorldBuilder.Material(new Color(0.065f, 0.085f, 0.12f)),
-            GameWorldBuilder.Material(new Color(0.13f, 0.07f, 0.115f))
-        };
-        var shieldZ = new[] { 12.5f, 24f, 35.5f, 45.4f };
-        for (var i = 0; i < shieldZ.Length; i++)
-        {
-            var x = i % 2 == 0 ? -5.15f : 5.15f;
-            var height = i == 3 ? 4.4f : 4.05f;
-            var cover = GameWorldBuilder.Primitive("Cover barricade " + (i + 1), PrimitiveType.Cube, null,
-                new Vector3(x, height * 0.5f, shieldZ[i]), new Vector3(5.6f, height, 2.1f), coverColors[i], true);
-            GameWorldBuilder.Primitive("Cover face stripe", PrimitiveType.Cube, cover.transform,
-                new Vector3(0f, -0.074f, -0.248f), new Vector3(1.02f, 0.04f, 0.022f), edge, false);
-            GameWorldBuilder.Primitive("Cover top cap", PrimitiveType.Cube, cover.transform,
-                new Vector3(0f, 0.131f, 0f), new Vector3(1.04f, 0.045f, 1.04f), fence, false);
-        }
-
-        // Side rails and gate posts frame the running corridor.
-        for (var side = -1; side <= 1; side += 2)
-        {
-            GameWorldBuilder.Primitive("Boundary rail", PrimitiveType.Cube, null,
-                new Vector3(side * 10.85f, 0.65f, 27f), new Vector3(0.28f, 1.25f, 56f), fence, true);
-            for (var z = 1f; z <= 53f; z += 5.2f)
-            {
-                GameWorldBuilder.Primitive("Fence post", PrimitiveType.Cube, null,
-                    new Vector3(side * 10.85f, 1.05f, z), new Vector3(0.48f, 2.1f, 0.48f), edge, true);
-            }
-        }
-
-        BuildArch("Start arch", 1f, fence, edge, line, false);
-    }
-
-    private static void BuildStripe(string name, float z, Material material)
-    {
-        GameWorldBuilder.Primitive(name, PrimitiveType.Cube, null,
-            new Vector3(0f, 0.035f, z), new Vector3(20.2f, 0.035f, 0.38f), material, false);
-        for (var x = -9.5f; x <= 9.5f; x += 1.55f)
-            GameWorldBuilder.Primitive(name + " marker", PrimitiveType.Cube, null,
-                new Vector3(x, 0.056f, z), new Vector3(0.64f, 0.025f, 0.42f), GameWorldBuilder.Material(Color.white), false);
-    }
-
-    private static void BuildDeadTree(float x, float z, Material trunkMaterial, Material branchMaterial)
-    {
-        GameWorldBuilder.Primitive("Dead tree trunk", PrimitiveType.Capsule, null,
-            new Vector3(x, 2.4f, z), new Vector3(0.18f, 1.25f, 0.18f), trunkMaterial, false);
-        for (var side = -1; side <= 1; side += 2)
-        {
-            var branch = GameWorldBuilder.Primitive("Dead tree branch", PrimitiveType.Capsule, null,
-                new Vector3(x + side * 0.54f, 3.85f, z), new Vector3(0.13f, 0.92f, 0.13f), branchMaterial, false);
-            branch.transform.rotation = Quaternion.Euler(0f, 0f, -side * 39f);
-            var twig = GameWorldBuilder.Primitive("Dead tree twig", PrimitiveType.Capsule, null,
-                new Vector3(x + side * 1.05f, 4.72f, z), new Vector3(0.1f, 0.57f, 0.1f), trunkMaterial, false);
-            twig.transform.rotation = Quaternion.Euler(0f, 0f, side * 47f);
-        }
-        var crown = GameWorldBuilder.Primitive("Dead tree crown", PrimitiveType.Capsule, null,
-            new Vector3(x - 0.1f, 4.1f, z), new Vector3(0.15f, 1.05f, 0.15f), trunkMaterial, false);
-        crown.transform.rotation = Quaternion.Euler(0f, 0f, 5f);
-    }
-
-    private static void BuildArch(string name, float z, Material dark, Material trim, Material glow, bool finish)
-    {
-        var height = finish ? 7.8f : 5.3f;
-        var width = finish ? 14.4f : 19.6f;
-        var x = finish ? 0f : 0f;
-        var columnHeight = height;
-        foreach (var side in new[] { -1, 1 })
-        {
-            GameWorldBuilder.Primitive(name + " column", PrimitiveType.Cube, null,
-                new Vector3(x + side * width * 0.44f, columnHeight * 0.5f, z),
-                new Vector3(finish ? 0.68f : 0.55f, columnHeight, 0.72f), dark, true);
-            GameWorldBuilder.Primitive(name + " column trim", PrimitiveType.Cube, null,
-                new Vector3(x + side * width * 0.44f, 0.62f, z - 0.38f),
-                new Vector3(0.92f, 0.25f, 0.12f), trim, false);
-        }
-        GameWorldBuilder.Primitive(name + " crossbeam", PrimitiveType.Cube, null,
-            new Vector3(x, height + 0.03f, z), new Vector3(width, 0.58f, 0.74f), dark, true);
-        GameWorldBuilder.Primitive(name + " luminous band", PrimitiveType.Cube, null,
-            new Vector3(x, height - 0.34f, z - 0.39f), new Vector3(width - 0.3f, 0.11f, 0.08f), glow, false);
-    }
-
     private void BuildRunner()
     {
         var runnerObject = new GameObject("Runner");
@@ -377,111 +249,6 @@ EnsureNotePool();
         _runner = runnerObject.AddComponent<RunnerController>();
         _runner.Initialize(GameWorldBuilder.Material(new Color(0.88f, 0.29f, 0.22f)));
         _cameraFollow.Follow(runnerObject.transform);
-    }
-
-    private void BuildBallerina()
-    {
-        var box = GameWorldBuilder.Material(new Color(0.055f, 0.025f, 0.07f));
-        var inset = GameWorldBuilder.Material(new Color(0.13f, 0.035f, 0.085f));
-        var antiqueGold = GameWorldBuilder.Material(new Color(0.56f, 0.31f, 0.09f), true);
-
-        GameWorldBuilder.Primitive("Music box base", PrimitiveType.Cube, null,
-            new Vector3(0f, 0.92f, 56.2f), new Vector3(7.8f, 1.84f, 6.4f), box, true);
-        GameWorldBuilder.Primitive("Music box front panel", PrimitiveType.Cube, null,
-            new Vector3(0f, 1.05f, 52.91f), new Vector3(6.7f, 1.38f, 0.12f), inset, false);
-        GameWorldBuilder.Primitive("Music box front trim", PrimitiveType.Cube, null,
-            new Vector3(0f, 0.29f, 52.82f), new Vector3(7.5f, 0.12f, 0.1f), antiqueGold, false);
-        for (var side = -1; side <= 1; side += 2)
-        {
-            GameWorldBuilder.Primitive("Music box corner", PrimitiveType.Cube, null,
-                new Vector3(side * 3.72f, 1.02f, 56.2f), new Vector3(0.16f, 1.86f, 6.25f), antiqueGold, false);
-            GameWorldBuilder.Primitive("Music box lid hinge", PrimitiveType.Cylinder, null,
-                new Vector3(side * 3.1f, 1.88f, 58.83f), new Vector3(0.18f, 0.25f, 0.18f), antiqueGold, false);
-        }
-
-        var lid = GameWorldBuilder.Primitive("Open music box lid", PrimitiveType.Cube, null,
-            new Vector3(0f, 4.05f, 59.17f), new Vector3(7.25f, 4.25f, 0.38f), box, false);
-        lid.transform.rotation = Quaternion.Euler(-8f, 0f, 0f);
-        GameWorldBuilder.Primitive("Lid velvet inset", PrimitiveType.Cube, null,
-            new Vector3(0f, 4.06f, 58.94f), new Vector3(6.72f, 3.75f, 0.12f), inset, false);
-        GameWorldBuilder.Primitive("Lid gold ornament", PrimitiveType.Sphere, null,
-            new Vector3(0f, 4.15f, 58.78f), new Vector3(1.6f, 1.65f, 0.16f), antiqueGold, false);
-
-        GameWorldBuilder.Primitive("Rotating music box turntable", PrimitiveType.Cylinder, null,
-            new Vector3(0f, 1.98f, 56.1f), new Vector3(4.35f, 0.18f, 3.7f), antiqueGold, false);
-        GameWorldBuilder.Primitive("Turntable velvet", PrimitiveType.Cylinder, null,
-            new Vector3(0f, 2.14f, 56.1f), new Vector3(3.95f, 0.09f, 3.3f), inset, false);
-
-        var pivot = new GameObject("Ballerina music box spinner").transform;
-        if (GameWorldBuilder.Root != null)
-            pivot.SetParent(GameWorldBuilder.Root, false);
-        pivot.position = new Vector3(0f, 2.2f, 56.1f);
-        _ballerina = pivot.gameObject.AddComponent<BallerinaMusicBox>();
-
-        if (ballerinaPrefab != null)
-        {
-            var model = Instantiate(ballerinaPrefab, pivot, false);
-            model.name = "Imported ballerina model";
-            model.transform.localPosition = Vector3.zero;
-            _ballerina.ApplySpinPose(model, ballerinaSpinPose);
-            var renderers = model.GetComponentsInChildren<Renderer>(true);
-            if (renderers.Length > 0)
-            {
-                var bounds = renderers[0].bounds;
-                for (var i = 1; i < renderers.Length; i++)
-                    bounds.Encapsulate(renderers[i].bounds);
-                var targetHeight = 8.6f;
-                var scale = targetHeight / Mathf.Max(0.01f, bounds.size.y);
-                model.transform.localScale *= scale;
-                bounds = renderers[0].bounds;
-                for (var i = 1; i < renderers.Length; i++)
-                    bounds.Encapsulate(renderers[i].bounds);
-                model.transform.position += new Vector3(-bounds.center.x, pivot.position.y - bounds.min.y, 56.1f - bounds.center.z);
-                _ballerina.SetHeadHeight(targetHeight * 0.84f);
-            }
-        }
-        else
-        {
-            Debug.LogError("Ballerina prefab is not assigned. Rebuild the preview with the Red Light Game menu.");
-            _ballerina.SetHeadHeight(7.2f);
-        }
-
-        var glow = new GameObject("Music box violet glow").transform;
-        if (GameWorldBuilder.Root != null)
-            glow.SetParent(GameWorldBuilder.Root, false);
-        glow.position = new Vector3(0f, 4.4f, 55.2f);
-        var light = glow.gameObject.AddComponent<Light>();
-        light.type = LightType.Point;
-        light.color = new Color(0.58f, 0.08f, 0.3f);
-        light.intensity = 2.8f;
-        light.range = 19f;
-    }
-
-
-    private void BuildFinishGate()
-    {
-        var dark = GameWorldBuilder.Material(DarkTeal);
-        var trim = GameWorldBuilder.Material(TrackEdgeColor);
-        var glow = GameWorldBuilder.Material(new Color(0.78f, 0.12f, 0.32f), true);
-        BuildArch("Finish arch", FinishZ, dark, trim, glow, true);
-
-        var sign = GameWorldBuilder.Primitive("Finish sign", PrimitiveType.Cube, null,
-            new Vector3(0f, 7.08f, FinishZ), new Vector3(6.2f, 1.2f, 0.28f), dark, false);
-        var textObject = new GameObject("Finish lettering");
-        if (GameWorldBuilder.Root != null)
-            textObject.transform.SetParent(GameWorldBuilder.Root, false);
-        textObject.transform.position = new Vector3(0f, 7.06f, FinishZ - 0.2f);
-        textObject.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
-        var text = textObject.AddComponent<TextMesh>();
-        text.text = "FINISH";
-        text.fontSize = 110;
-        text.characterSize = 0.055f;
-        text.anchor = TextAnchor.MiddleCenter;
-        text.alignment = TextAlignment.Center;
-        text.color = new Color(1f, 0.43f, 0.58f);
-
-        GameWorldBuilder.Primitive("Finish platform", PrimitiveType.Cube, null,
-            new Vector3(0f, -0.02f, 49.8f), new Vector3(17f, 0.12f, 5.2f), GameWorldBuilder.Material(new Color(0.12f, 0.045f, 0.075f)), false);
     }
 
     private void BuildNotes()
@@ -611,6 +378,13 @@ EnsureNotePool();
         _greenTone = CreateTone("Green signal", new[] { 740f, 988f }, 0.42f);
         _redTone = CreateTone("Red signal", new[] { 220f, 165f }, 0.48f);
         _hitTone = CreateTone("Penalty signal", new[] { 118f, 82f }, 0.36f);
+
+        _notePickupSfx = Resources.Load<AudioClip>("Audio/MusicBoxNote");
+        _clockPickupSfx = Resources.Load<AudioClip>("Audio/NewNotification");
+        _redLightPenaltySfx = Resources.Load<AudioClip>("Audio/ErrorNotification");
+        if (_notePickupSfx == null) Debug.LogWarning("Music-box note sound missing from Assets/Resources/Audio/MusicBoxNote.mp3.");
+        if (_clockPickupSfx == null) Debug.LogWarning("Clock sound missing from Assets/Resources/Audio/NewNotification.mp3.");
+        if (_redLightPenaltySfx == null) Debug.LogWarning("Red-light penalty sound missing from Assets/Resources/Audio/ErrorNotification.mp3.");
     }
 
     private void BuildHud()
@@ -796,7 +570,7 @@ EnsureNotePool();
         _health--;
         _nextPenaltyTime = Time.time + 1.55f;
         _runner.ApplyPenalty(0.92f);
-        _sfx.PlayOneShot(_hitTone, 0.9f);
+        _sfx.PlayOneShot(_redLightPenaltySfx != null ? _redLightPenaltySfx : _hitTone, 0.9f);
         _hud.ShowHit();
         if (_health <= 0)
         {
@@ -810,7 +584,8 @@ EnsureNotePool();
             return;
         _noteCount++;
         _hud.UpdateRound(_timeRemaining, _health, _noteCount, Mathf.Clamp01(_runner.Position.z / FinishZ));
-        _sfx.PlayOneShot(_greenTone, 0.2f);
+        _sfx.PlayOneShot(_notePickupSfx != null ? _notePickupSfx : _greenTone, 0.55f);
+        _hud.ShowPickupFeedback("+1 KEY", NoteGold);
     }
 
     private void BuildClock()
@@ -837,7 +612,10 @@ EnsureNotePool();
         if (!_playing)
             return;
         _timeRemaining += ClockBonusSeconds;
-        _sfx.PlayOneShot(_greenTone, 0.5f);
+        _sfx.PlayOneShot(_clockPickupSfx != null ? _clockPickupSfx : _greenTone, 0.7f);
+        var bonusText = ClockBonusSeconds.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        var bonusUnit = Mathf.Approximately(ClockBonusSeconds, 1f) ? " SECOND" : " SECONDS";
+        _hud.ShowPickupFeedback("+" + bonusText + bonusUnit, new Color(0.56f, 0.86f, 1f));
         ScheduleNextClock();
         _hud.UpdateRound(_timeRemaining, _health, _noteCount, Mathf.Clamp01(_runner.Position.z / FinishZ));
     }

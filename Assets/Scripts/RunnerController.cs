@@ -11,10 +11,9 @@ public sealed class RunnerController : MonoBehaviour
     private float _lastMovedAt = -100f;
     private float _stunUntil;
     private float _flashUntil;
-    private bool _crouching;
+
     private Material _runnerMaterial;
 
-    public bool IsCrouching => _crouching;
     public float HorizontalSpeed { get; private set; }
     public Vector3 Position => transform.position;
 
@@ -113,8 +112,6 @@ public sealed class RunnerController : MonoBehaviour
         if (keyboard == null)
             return;
 
-        SetCrouching(keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed || keyboard.cKey.isPressed);
-
         var input = Vector2.zero;
         if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) input.x -= 1f;
         if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) input.x += 1f;
@@ -127,7 +124,6 @@ public sealed class RunnerController : MonoBehaviour
             var sprint = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
             var speed = sprint ? 8.4f : 5.8f;
             _character.Move(direction * speed * Time.deltaTime);
-
 
         }
 
@@ -143,21 +139,6 @@ public sealed class RunnerController : MonoBehaviour
 
         if (Time.time > _flashUntil && _runnerMaterial != null)
             _runnerMaterial.color = new Color(0.88f, 0.29f, 0.22f);
-    }
-
-    private void SetCrouching(bool crouching)
-    {
-        if (_crouching == crouching || _character == null)
-            return;
-
-        _crouching = crouching;
-        _character.height = crouching ? 1.16f : 1.85f;
-        _character.center = new Vector3(0f, _character.height * 0.5f, 0f);
-        if (_visual != null)
-        {
-            _visual.localScale = new Vector3(1f, crouching ? 0.66f : 1f, 1f);
-            _visual.localPosition = new Vector3(0f, crouching ? -0.22f : 0f, 0f);
-        }
     }
 
     public bool HasMovedRecently(float seconds) => Time.time - _lastMovedAt <= seconds;
@@ -179,13 +160,13 @@ public sealed class RunnerController : MonoBehaviour
         _stunUntil = 0f;
         _flashUntil = 0f;
         HorizontalSpeed = 0f;
-        SetCrouching(false);
+
     }
 
     public Vector3[] GetVisionSamplePoints()
     {
-        var mid = _crouching ? 0.73f : 1.08f;
-        var top = _crouching ? 1.02f : 1.55f;
+        const float mid = 1.08f;
+        const float top = 1.55f;
         var side = transform.right * 0.25f;
         return new[]
         {
