@@ -3,7 +3,27 @@ guid: 75e212530971bff4eb77c54632a6c89a
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Black_Pointer
+    second: {fileID: 2100000, guid: 1452e69c51e4ce7418cfa0ce2c22d4cb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Clock
+    second: {fileID: 2100000, guid: 1452e69c51e4ce7418cfa0ce2c22d4cb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Glass
+    second: {fileID: 2100000, guid: 1452e69c51e4ce7418cfa0ce2c22d4cb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Red_Pointer
+    second: {fileID: 2100000, guid: 1452e69c51e4ce7418cfa0ce2c22d4cb, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

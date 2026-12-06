@@ -1,15 +1,12 @@
 using UnityEngine;
 
-/// <summary>Single reusable bonus-time pickup. The manager spawns it every 20-30 seconds.</summary>
 public sealed class ClockPickup : MonoBehaviour
 {
-    // Model must be at Assets/Resources/Clock/WallClock_LP.fbx (path has no file extension).
-    // Optional material: Assets/Resources/Clock/ClockMaterial.mat (used automatically if present).
     private const string ModelResourcePath = "Clock/WallClock_LP";
     private const string MaterialResourcePath = "Clock/ClockMaterial";
     private const float ModelHeight = 1.5f;
     private const float LifetimeSeconds = 12f;   // how long it stays before vanishing
-    private const bool OverrideMaterial = false; // true = always replace the model's materials
+    private const bool OverrideMaterial = false;
 
     private RedLightGameManager _game;
     private Transform _visual;

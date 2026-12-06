@@ -7,12 +7,12 @@ public sealed class RedLightGameManager : MonoBehaviour
     public const float FinishZ = 49f;
     public const int TotalNotes = 30;
     private const int SpawnedNoteCount = 35;
-    private const int VisiblePointsToBeSeen = 2; // raise to 2 to allow partial peeking
-    private const float SlowdownSeconds = 2f;     // music starts slowing this long before red
-    private const float SlowdownMinPitch = 0.4f;  // pitch right before the music stops (1 = normal)
+    private const int VisiblePointsToBeSeen = 3;
+    private const float SlowdownSeconds = 2f;
+    private const float SlowdownMinPitch = 0.4f;
     private const float ClockBonusSeconds = 20f;
-    private const float ClockMinInterval = 20f;
-    private const float ClockMaxInterval = 30f;
+    private const float ClockMinInterval = 10f;
+    private const float ClockMaxInterval = 20f;
 
     [SerializeField] public GameObject ballerinaPrefab;
     [SerializeField] public AnimationClip ballerinaSpinPose;
@@ -23,8 +23,8 @@ public sealed class RedLightGameManager : MonoBehaviour
     private CameraFollow _cameraFollow;
     private BallerinaMusicBox _ballerina;
     private GameHud _hud;
-    private AudioSource _audio;   // music only (can be paused/resumed)
-    private AudioSource _sfx;     // one-shot sound effects
+    private AudioSource _audio;
+    private AudioSource _sfx;
     private AudioClip _greenMusic;
     private AudioClip _greenTone;
     private AudioClip _redTone;
@@ -57,7 +57,7 @@ public sealed class RedLightGameManager : MonoBehaviour
         Time.timeScale = 0f;
         _atMainMenu = true;
         _notes.Clear();
-        var preview = GameObject.Find("Generated Game World");
+        var preview = GameObject.Find("Game World");
         if (preview != null)
         {
             // The editor-baked course already has working URP materials. Reuse it at runtime
@@ -101,7 +101,6 @@ EnsureNotePool();
         ReturnToMainMenu();
     }
 
-    /// <summary>Builds the level as ordinary scene objects so it can be viewed and edited in the Editor.</summary>
     public void BuildEditorPreview()
     {
         _notes.Clear();
