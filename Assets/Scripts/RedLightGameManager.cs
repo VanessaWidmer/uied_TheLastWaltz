@@ -10,7 +10,8 @@ public sealed class RedLightGameManager : MonoBehaviour
     private const int VisiblePointsToBeSeen = 3;
     private const float SlowdownSeconds = 2f;
     private const float SlowdownMinPitch = 0.4f;
-    private const float ClockBonusSeconds = 20f;
+    private const float RoundDurationSeconds = 60f;
+    private const float ClockBonusSeconds = 10f;
     private const float ClockMinInterval = 10f;
     private const float ClockMaxInterval = 20f;
 
@@ -452,7 +453,7 @@ EnsureNotePool();
         Time.timeScale = 1f;
         _atMainMenu = false;
         _paused = false;
-        _timeRemaining = 90f;
+        _timeRemaining = RoundDurationSeconds;
         _health = 3;
         _noteCount = 0;
         _playing = true;

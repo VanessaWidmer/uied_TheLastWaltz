@@ -62,7 +62,7 @@ public sealed class GameHud : MonoBehaviour
 
         var status = Panel("Run status", transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, -26f), new Vector2(340f, 138f), card);
         TextBox(status, "Timer label", new Vector2(-105f, 43f), new Vector2(115f, 24f), "TIME LEFT", 13, muted, FontStyle.Bold, TextAnchor.MiddleLeft, font);
-        _timeText = TextBox(status, "Timer", new Vector2(-105f, 12f), new Vector2(130f, 45f), "01:30", 30, pale, FontStyle.Bold, TextAnchor.MiddleLeft, font);
+        _timeText = TextBox(status, "Timer", new Vector2(-105f, 12f), new Vector2(130f, 45f), "01:00", 30, pale, FontStyle.Bold, TextAnchor.MiddleLeft, font);
         TextBox(status, "Note label", new Vector2(78f, 43f), new Vector2(125f, 24f), "NOTES", 13, muted, FontStyle.Bold, TextAnchor.MiddleLeft, font);
         _noteText = TextBox(status, "Note count", new Vector2(92f, 12f), new Vector2(142f, 45f), "00 / 30", 27, new Color(1f, 0.77f, 0.31f), FontStyle.Bold, TextAnchor.MiddleLeft, font);
         TextBox(status, "Health label", new Vector2(-133f, -38f), new Vector2(90f, 22f), "HEALTH", 13, muted, FontStyle.Bold, TextAnchor.MiddleLeft, font);
