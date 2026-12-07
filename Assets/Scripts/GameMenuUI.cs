@@ -91,9 +91,14 @@ Press Escape to pause or resume. Choose Main Menu on the pause screen to leave."
         TextBox(_creditsPage.transform, "Credits details", new Vector2(0f, 15f), new Vector2(660f, 330f),
             @"THE LAST WALTZ
 
-Character and music-note models: project assets
+Ballora Model by @Priorities on Sketchfab
+Candle Model by @charliesketch on Sketchfab
+Teddy Bear Model by @KieranH on Sketchfab
+Menu background from https://wallpapers.com
 
-Built with Unity
+Music Box and other Assets by me
+
+Built with Unity by Vanessa Widmer
 
 Thank you for playing.",
             21, pale, FontStyle.Normal, TextAnchor.MiddleCenter, font);

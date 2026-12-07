@@ -89,8 +89,6 @@ public sealed class GameHud : MonoBehaviour
 
         var controls = Panel("Controls hint", transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(800f, 54f), card);
         TextBox(controls, "Controls", Vector2.zero, new Vector2(760f, 42f), "WASD / ARROWS MOVE   MOUSE LOOK   SHIFT SPRINT   ESC PAUSE", 13, pale, FontStyle.Bold, TextAnchor.MiddleCenter, font);
-        TextBox(transform, "Cover tip", new Vector2(-28f, 31f), new Vector2(500f, 28f), "Freeze when the music stops. Cover hides you.", 14, pale, FontStyle.Normal, TextAnchor.MiddleRight, font,
-            new Vector2(1f, 0f), new Vector2(1f, 0f));
 
         _bloodImage = ImageBox(transform, "Blood vignette", Vector2.zero, Vector2.zero, Color.white,
             Vector2.zero, Vector2.one);
