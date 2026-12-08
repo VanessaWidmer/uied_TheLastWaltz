@@ -94,8 +94,9 @@ public sealed class RedLightGameManager : MonoBehaviour
             BuildNotes();
         }
 
+        CreepyAtmosphereBuilder.Apply();
         _teddies = FindObjectsByType<TeddyBearCover>();
-EnsureNotePool();
+        EnsureNotePool();
         BuildClock();
         BuildAudio();
         BuildHud();
@@ -199,9 +200,9 @@ EnsureNotePool();
         RenderSettings.ambientGroundColor = new Color(0.012f, 0.012f, 0.025f);
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.018f, 0.012f, 0.03f);
-        RenderSettings.fogStartDistance = 14f;
-        RenderSettings.fogEndDistance = 78f;
+        RenderSettings.fogColor = new Color(0.012f, 0.008f, 0.025f);
+        RenderSettings.fogStartDistance = 11f;
+        RenderSettings.fogEndDistance = 64f;
 
         Light sun = null;
         var existingLights = FindObjectsByType<Light>();

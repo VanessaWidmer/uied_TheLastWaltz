@@ -76,8 +76,8 @@ public static class BallerinaSceneBuilder
         var light = glow.gameObject.AddComponent<Light>();
         light.type = LightType.Point;
         light.color = new Color(0.58f, 0.08f, 0.3f);
-        light.intensity = 2.8f;
-        light.range = 19f;
+        light.intensity = 3.6f;
+        light.range = 22f;
         return ballerina;
     }
 }

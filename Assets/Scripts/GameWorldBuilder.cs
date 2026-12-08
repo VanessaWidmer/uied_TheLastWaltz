@@ -43,7 +43,7 @@ public static class GameWorldBuilder
         if (emissive)
         {
             material.EnableKeyword("_EMISSION");
-            material.SetColor("_EmissionColor", color * 1.65f);
+            material.SetColor("_EmissionColor", color * 2f);
             material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
         }
 
