@@ -11,7 +11,6 @@ public sealed class GameHud : MonoBehaviour
     private Text _noteText;
     private Text _healthText;
     private Image _healthFill;
-    private Image _progressFill;
     private Image _bloodImage;
     private GameObject _endScreen;
     private GameMenuUI _menus;
@@ -73,19 +72,6 @@ public sealed class GameHud : MonoBehaviour
         _healthFill.type = Image.Type.Filled;
         _healthFill.fillMethod = Image.FillMethod.Horizontal;
         _healthFill.fillOrigin = (int)Image.OriginHorizontal.Left;
-
-        TextBox(transform, "Distance label", new Vector2(0f, 86f), new Vector2(370f, 24f), "START", 13, pale, FontStyle.Bold, TextAnchor.MiddleLeft, font,
-            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
-        TextBox(transform, "Finish label", new Vector2(0f, 86f), new Vector2(370f, 24f), "FINISH", 13, pale, FontStyle.Bold, TextAnchor.MiddleRight, font,
-            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
-        ImageBox(transform, "Course progress track", new Vector2(0f, 68f), new Vector2(370f, 8f), new Color(0.035f, 0.075f, 0.082f, 0.86f),
-            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
-        _progressFill = ImageBox(transform, "Course progress", new Vector2(-185f, 68f), new Vector2(370f, 8f), new Color(0.98f, 0.76f, 0.32f),
-            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
-        _progressFill.rectTransform.pivot = new Vector2(0f, 0.5f);
-        _progressFill.type = Image.Type.Filled;
-        _progressFill.fillMethod = Image.FillMethod.Horizontal;
-        _progressFill.fillOrigin = (int)Image.OriginHorizontal.Left;
 
         var controls = Panel("Controls hint", transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(800f, 54f), card);
         TextBox(controls, "Controls", Vector2.zero, new Vector2(760f, 42f), "WASD / ARROWS MOVE   MOUSE LOOK   SHIFT SPRINT   ESC PAUSE", 13, pale, FontStyle.Bold, TextAnchor.MiddleCenter, font);
@@ -151,7 +137,7 @@ public sealed class GameHud : MonoBehaviour
         _phaseHint.text = green ? "RUN WHILE THE MUSIC PLAYS" : "FREEZE OR HIDE WHEN IT STOPS";
     }
 
-    public void UpdateRound(float time, int health, int notes, float progress)
+    public void UpdateRound(float time, int health, int notes)
     {
         var seconds = Mathf.Max(0, Mathf.CeilToInt(time));
         _timeText.text = (seconds / 60).ToString("00") + ":" + (seconds % 60).ToString("00");
@@ -159,7 +145,6 @@ public sealed class GameHud : MonoBehaviour
         _healthText.text = health + " / 3";
         _healthFill.fillAmount = Mathf.Clamp01(health / 3f);
         _healthFill.color = health == 1 ? new Color(1f, 0.1f, 0.16f) : new Color(0.78f, 0.12f, 0.28f);
-        _progressFill.fillAmount = Mathf.Clamp01(progress);
         UpdatePickupFeedback();
 
         if (_bloodPulse > 0f)

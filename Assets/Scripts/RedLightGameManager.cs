@@ -33,6 +33,7 @@ public sealed class RedLightGameManager : MonoBehaviour
     private AudioClip _notePickupSfx;
     private AudioClip _clockPickupSfx;
     private AudioClip _redLightPenaltySfx;
+    private AudioClip _ballerinaStopSfx;
     private readonly List<CollectibleNote> _notes = new List<CollectibleNote>();
     private TeddyBearCover[] _teddies = new TeddyBearCover[0];
     private ClockPickup _clock;
@@ -190,7 +191,7 @@ public sealed class RedLightGameManager : MonoBehaviour
             return;
         }
 
-        _hud.UpdateRound(_timeRemaining, _health, _noteCount, Mathf.Clamp01(_runner.Position.z / FinishZ));
+        _hud.UpdateRound(_timeRemaining, _health, _noteCount);
     }
 
     private void BuildLightingAndCamera()
@@ -383,9 +384,11 @@ public sealed class RedLightGameManager : MonoBehaviour
         _notePickupSfx = Resources.Load<AudioClip>("Audio/MusicBoxNote");
         _clockPickupSfx = Resources.Load<AudioClip>("Audio/NewNotification");
         _redLightPenaltySfx = Resources.Load<AudioClip>("Audio/ErrorNotification");
+        _ballerinaStopSfx = Resources.Load<AudioClip>("Audio/BallerinaStop");
         if (_notePickupSfx == null) Debug.LogWarning("Music-box note sound missing from Assets/Resources/Audio/MusicBoxNote.mp3.");
         if (_clockPickupSfx == null) Debug.LogWarning("Clock sound missing from Assets/Resources/Audio/NewNotification.mp3.");
         if (_redLightPenaltySfx == null) Debug.LogWarning("Red-light penalty sound missing from Assets/Resources/Audio/ErrorNotification.mp3.");
+        if (_ballerinaStopSfx == null) Debug.LogWarning("Ballerina stop sound missing from Assets/Resources/Audio/BallerinaStop.mp3.");
     }
 
     private void BuildHud()
@@ -479,7 +482,7 @@ public sealed class RedLightGameManager : MonoBehaviour
 
         EnterGreen();
         _phaseTime = Mathf.Max(_phaseTime, 4f); // keep the very first green fair
-        _hud.UpdateRound(_timeRemaining, _health, _noteCount, 0f);
+        _hud.UpdateRound(_timeRemaining, _health, _noteCount);
     }
 
     private static float RandomGreenDuration()
@@ -536,7 +539,7 @@ public sealed class RedLightGameManager : MonoBehaviour
         _phaseTime = Random.Range(2f, 4.5f);
         _audio.Pause();
         _ballerina.StopSpinning(_runner.Position);
-        _sfx.PlayOneShot(_redTone, 0.78f);
+        _sfx.PlayOneShot(_ballerinaStopSfx != null ? _ballerinaStopSfx : _redTone, 0.78f);
         _hud.SetPhase(false);
         _nextVisionCheck = Time.time + 0.04f;
     }
@@ -584,7 +587,7 @@ public sealed class RedLightGameManager : MonoBehaviour
         if (!_playing || _noteCount >= TotalNotes)
             return;
         _noteCount++;
-        _hud.UpdateRound(_timeRemaining, _health, _noteCount, Mathf.Clamp01(_runner.Position.z / FinishZ));
+        _hud.UpdateRound(_timeRemaining, _health, _noteCount);
         _sfx.PlayOneShot(_notePickupSfx != null ? _notePickupSfx : _greenTone, 0.55f);
         _hud.ShowPickupFeedback("+1 KEY", NoteGold);
     }
@@ -618,7 +621,7 @@ public sealed class RedLightGameManager : MonoBehaviour
         var bonusUnit = Mathf.Approximately(ClockBonusSeconds, 1f) ? " SECOND" : " SECONDS";
         _hud.ShowPickupFeedback("+" + bonusText + bonusUnit, new Color(0.56f, 0.86f, 1f));
         ScheduleNextClock();
-        _hud.UpdateRound(_timeRemaining, _health, _noteCount, Mathf.Clamp01(_runner.Position.z / FinishZ));
+        _hud.UpdateRound(_timeRemaining, _health, _noteCount);
     }
 
     public void ClockExpired()
